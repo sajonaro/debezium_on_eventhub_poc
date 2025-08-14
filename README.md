@@ -1,3 +1,241 @@
+# Debezium Change Data Capture Setup
+
+This project also demonstrates how to set up Debezium to track changes in the SQL Server database (specifically the movies table) using Docker Compose.
+
+## Debezium Architecture
+
+The Debezium setup includes:
+- **SQL Server 2022**: Database with CDC enabled on the movies table
+- **Apache Kafka**: Message broker for change events
+- **Zookeeper**: Kafka coordination service
+- **Debezium Kafka Connect**: Change data capture connector
+- **Kafka UI**: Web interface for monitoring Kafka topics and messages
+
+## Prerequisites for Debezium
+
+- Docker and Docker Compose installed
+- At least 4GB of available RAM
+- Ports 1433, 2181, 8080, 8083, and 9092 available
+
+## Quick Start with Debezium
+
+1. **Start all services and configure Debezium:**
+   ```bash
+   ./setup-debezium.sh
+   ```
+
+2. **Test the change tracking:**
+   ```bash
+   ./test-movies-changes.sh
+   ```
+
+3. **Access the web interfaces:**
+   - Kafka UI: http://localhost:8080
+   - Kafka Connect REST API: http://localhost:8083
+
+## Manual Debezium Setup Steps
+
+If you prefer to set up manually:
+
+1. **Start the services:**
+   ```bash
+   docker-compose up -d
+   ```
+
+2. **Wait for services to be ready (about 2-3 minutes)**
+
+3. **Deploy the Debezium connector:**
+   ```bash
+   curl -X POST -H "Content-Type: application/json" \
+        --data @debezium-sqlserver-connector.json \
+        http://localhost:8083/connectors
+   ```
+
+## Movies Table Schema
+
+The movies table structure being tracked:
+```sql
+CREATE TABLE cso.movies (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    title NVARCHAR(255) NOT NULL,
+    director NVARCHAR(255),
+    release_year INT,
+    genre NVARCHAR(100),
+    rating DECIMAL(3,1),
+    duration_minutes INT,
+    budget BIGINT,
+    box_office BIGINT,
+    description NVARCHAR(MAX),
+    created_at DATETIME2 DEFAULT GETDATE(),
+    updated_at DATETIME2 DEFAULT GETDATE()
+);
+```
+
+## Kafka Topics
+
+Debezium creates the following topics:
+- `contoso.cso.movies`: Change events for the movies table
+- `contoso.dbhistory`: Database schema history
+- `debezium_connect_configs`: Connector configurations
+- `debezium_connect_offsets`: Connector offsets
+- `debezium_connect_statuses`: Connector status
+
+## Change Event Format
+
+Each change event contains:
+- **op**: Operation type (c=create, u=update, d=delete, r=read)
+- **ts_ms**: Timestamp of the change
+- **source**: Source information (database, table, etc.)
+- **before**: Previous values (for updates and deletes)
+- **after**: New values (for creates and updates)
+
+Example INSERT event:
+```json
+{
+  "op": "c",
+  "ts_ms": 1692057600000,
+  "source": {
+    "version": "2.4.0.Final",
+    "connector": "sqlserver",
+    "name": "contoso",
+    "ts_ms": 1692057600000,
+    "snapshot": "false",
+    "db": "ContosoRetailDW",
+    "schema": "cso",
+    "table": "movies"
+  },
+  "after": {
+    "id": 26,
+    "title": "New Movie",
+    "director": "New Director",
+    "release_year": 2024,
+    "genre": "Action",
+    "rating": 8.5,
+    "duration_minutes": 120,
+    "budget": 50000000,
+    "box_office": 150000000,
+    "description": "A new movie",
+    "created_at": "2024-08-15T00:00:00Z",
+    "updated_at": "2024-08-15T00:00:00Z"
+  }
+}
+```
+
+## Monitoring and Management
+
+### Check connector status:
+```bash
+curl http://localhost:8083/connectors/movies-connector/status
+```
+
+### List all connectors:
+```bash
+curl http://localhost:8083/connectors
+```
+
+### View connector configuration:
+```bash
+curl http://localhost:8083/connectors/movies-connector/config
+```
+
+### Consume messages from command line:
+```bash
+docker exec kafka kafka-console-consumer \
+  --bootstrap-server localhost:9092 \
+  --topic contoso.cso.movies \
+  --from-beginning
+```
+
+## Testing Changes
+
+You can test the change tracking by modifying data in the movies table:
+
+```sql
+-- Insert a new movie
+USE ContosoRetailDW;
+INSERT INTO cso.movies (title, director, release_year, genre, rating) 
+VALUES ('Test Movie', 'Test Director', 2024, 'Drama', 8.0);
+
+-- Update the movie
+UPDATE cso.movies SET rating = 9.0 WHERE title = 'Test Movie';
+
+-- Delete the movie
+DELETE FROM cso.movies WHERE title = 'Test Movie';
+```
+
+Each operation will generate a corresponding change event in the Kafka topic.
+
+## Troubleshooting Debezium
+
+### Services not starting:
+- Check if required ports are available
+- Ensure Docker has enough memory allocated
+- Check logs: `docker-compose logs [service-name]`
+
+### Connector deployment fails:
+- Verify Kafka Connect is running: `curl http://localhost:8083`
+- Check connector logs: `docker logs kafka-connect`
+- Ensure SQL Server is accessible from the connector
+
+### No change events appearing:
+- Verify CDC is enabled on the database and table
+- Check connector status for errors
+- Ensure SQL Server Agent is running (required for CDC)
+
+### Common commands for debugging:
+```bash
+# View all container logs
+docker-compose logs
+
+# View specific service logs
+docker-compose logs kafka-connect
+
+# Restart services
+docker-compose restart
+
+# Stop all services
+docker-compose down
+
+# Stop and remove volumes (clean slate)
+docker-compose down -v
+```
+
+## Debezium Configuration Details
+
+### Connector Configuration
+
+Key configuration options in `debezium-sqlserver-connector.json`:
+
+- `table.include.list`: Specifies which tables to track (cso.movies)
+- `snapshot.mode`: How to handle initial data (initial = full snapshot)
+- `transforms`: Data transformation pipeline (unwrap CDC envelope)
+- `database.encrypt`: Disabled for local development
+
+### Docker Compose Services
+
+- **mssql**: SQL Server with CDC enabled
+- **zookeeper**: Kafka coordination (port 2181)
+- **kafka**: Message broker (port 9092)
+- **kafka-connect**: Debezium connector runtime (port 8083)
+- **kafka-ui**: Web interface for monitoring (port 8080)
+
+## Next Steps
+
+This POC can be extended to:
+- Track additional tables
+- Integrate with Azure Event Hubs
+- Add data transformation pipelines
+- Implement event-driven microservices
+- Set up monitoring and alerting
+
+## Debezium Files
+
+- `docker-compose.yaml`: Service definitions (updated with Kafka/Debezium services)
+- `debezium-sqlserver-connector.json`: Connector configuration
+- `setup-debezium.sh`: Automated setup script
+- `test-movies-changes.sh`: Test script for change tracking
+
+
 # Contoso Retail Data Warehouse - Sample Database
 
 This setup includes the Contoso Retail Data Warehouse sample database that gets automatically created when you start the SQL Server container.
