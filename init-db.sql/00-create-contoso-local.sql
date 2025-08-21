@@ -19,6 +19,36 @@ GO
 USE ContosoRetailDW;
 GO
 
+-- Create debezium user for CDC operations
+USE master;
+GO
+
+-- Create login for debezium user
+IF NOT EXISTS (SELECT * FROM sys.server_principals WHERE name = 'debezium_user')
+BEGIN
+    CREATE LOGIN debezium_user WITH PASSWORD = 'DebeziumPassword123!';
+END
+GO
+
+-- Switch to ContosoRetailDW database
+USE ContosoRetailDW;
+GO
+
+-- Create user in the database
+IF NOT EXISTS (SELECT * FROM sys.database_principals WHERE name = 'debezium_user')
+BEGIN
+    CREATE USER debezium_user FOR LOGIN debezium_user;
+END
+GO
+
+-- Grant necessary permissions for CDC operations
+ALTER ROLE db_owner ADD MEMBER debezium_user;
+GO
+
+-- Grant additional CDC-specific permissions
+GRANT VIEW SERVER STATE TO debezium_user;
+GO
+
 -- Create schemas
 CREATE SCHEMA [cso];
 GO

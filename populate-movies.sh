@@ -21,7 +21,7 @@ docker exec -i mssql-server /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 
 
 if [ $? -eq 0 ]; then
     echo ""
-    echo "✅ Movies table populated successfully!"
+    echo "Movies table populated successfully!"
     echo ""
     echo "You can now query the movies table using:"
     echo "SELECT * FROM cso.movies;"
@@ -33,6 +33,6 @@ if [ $? -eq 0 ]; then
     echo "Password: TempSA_Password123!"
 else
     echo ""
-    echo "❌ Error occurred while populating movies table."
+    echo "Error occurred while populating movies table."
     echo "Please check the error messages above."
 fi

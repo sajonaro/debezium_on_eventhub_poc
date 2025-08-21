@@ -1,0 +1,31 @@
+{
+  "name": "sqlserver-connector-v2",
+  "config": {
+    "connector.class": "io.debezium.connector.sqlserver.SqlServerConnector",
+    "database.hostname": "mssql-server",
+    "database.port": "1433",
+    "database.user": "debezium_user",
+    "database.password": "DebeziumPassword123!",
+    "database.names": "ContosoRetailDW",
+    "database.server.name": "mssql",
+    "topic.prefix": "contoso",
+    "database.encrypt": "false",
+    "database.trustServerCertificate": "true",
+
+
+
+    
+    "table.include.list": "cso.movies",
+    
+    "schema.history.internal": "io.debezium.storage.file.history.FileSchemaHistory",
+    "schema.history.internal.file.filename": "/tmp/contoso-schema-history-new.dat",
+    "schema.history.internal.skip.unparseable.ddl": "true",
+    "schema.history.internal.store.only.captured.tables.ddl": "true",
+    "schema.history.internal.kafka.recovery.attempts": "0",
+
+    
+    "heartbeat.interval.ms": "30000",
+    "request.timeout.ms": "300000",
+    "snapshot.mode": "initial"
+  }
+}

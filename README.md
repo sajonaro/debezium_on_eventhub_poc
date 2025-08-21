@@ -6,32 +6,28 @@ This project also demonstrates how to set up Debezium to track changes in the SQ
 
 The Debezium setup includes:
 - **SQL Server 2022**: Database with CDC enabled on the movies table
-- **Apache Kafka**: Message broker for change events
-- **Zookeeper**: Kafka coordination service
 - **Debezium Kafka Connect**: Change data capture connector
-- **Kafka UI**: Web interface for monitoring Kafka topics and messages
+- **EventHub**: Azure's managed service  -  a scalable event streaming service for ingesting and processing large volumes of real-time data.
+ 
 
-## Prerequisites for Debezium
 
-- Docker and Docker Compose installed
-- At least 4GB of available RAM
-- Ports 1433, 2181, 8080, 8083, and 9092 available
+## Prerequisites for working with Debezium on EventHub
+
+- Use Premium (and above) tier of EH , because internal Debezium's' topics use cleanup.policy=compact , which is only available in Premium and above tiers
 
 ## Quick Start with Debezium
 
 1. **Start all services and configure Debezium:**
    ```bash
-   ./setup-debezium.sh
+   #start the stack
+   $ docker compose up --build
+   #apply connector
+   $ ./deploy-connector.sh
+   #initiate changes in tables via script
+   $ ./populate-movies.sh
    ```
 
-2. **Test the change tracking:**
-   ```bash
-   ./test-movies-changes.sh
-   ```
 
-3. **Access the web interfaces:**
-   - Kafka UI: http://localhost:8080
-   - Kafka Connect REST API: http://localhost:8083
 
 ## Manual Debezium Setup Steps
 
@@ -50,6 +46,12 @@ If you prefer to set up manually:
         --data @debezium-sqlserver-connector.json \
         http://localhost:8083/connectors
    ```
+4. **Check eventhub namespace is avaialble:**
+   ```bash
+   # this will execute default command 'kafkacat -b broker -L' to list all topics
+   $ docker compose run kafkacat 
+   ```
+
 
 ## Movies Table Schema
 
